@@ -24,6 +24,21 @@ class BankManagementTest extends TestCase
         $this->get(route('agences.index'))->assertOk();
     }
 
+    public function test_agency_designations_must_be_unique(): void
+    {
+        Agence::create(['code' => 'AG-001', 'designation' => 'Agence centrale']);
+
+        $this->from(route('agences.create'))
+            ->post(route('agences.store'), [
+                'code' => 'AG-002',
+                'designation' => 'Agence centrale',
+            ])
+            ->assertRedirect(route('agences.create'))
+            ->assertSessionHasErrors(['designation']);
+
+        $this->assertDatabaseMissing('agences', ['code' => 'AG-002']);
+    }
+
     public function test_crud_forms_render_for_each_resource(): void
     {
         $this->get(route('agences.create'))->assertOk();

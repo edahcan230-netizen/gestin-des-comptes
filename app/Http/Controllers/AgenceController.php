@@ -26,7 +26,9 @@ class AgenceController extends Controller
     {
         $data = $request->validate([
             'code' => ['required', 'string', 'max:20', 'alpha_dash', 'unique:agences,code'],
-            'designation' => ['required', 'string', 'max:150'],
+            'designation' => ['required', 'string', 'max:150', 'unique:agences,designation'],
+        ], [
+            'designation.unique' => 'Cette désignation est déjà utilisée par une autre agence.',
         ]);
 
         $agence = Agence::create($data);
@@ -50,7 +52,9 @@ class AgenceController extends Controller
     {
         $data = $request->validate([
             'code' => ['required', 'string', 'max:20', 'alpha_dash', Rule::unique('agences', 'code')->ignore($agence->code, 'code')],
-            'designation' => ['required', 'string', 'max:150'],
+            'designation' => ['required', 'string', 'max:150', Rule::unique('agences', 'designation')->ignore($agence->code, 'code')],
+        ], [
+            'designation.unique' => 'Cette désignation est déjà utilisée par une autre agence.',
         ]);
 
         if ($agence->comptes()->exists() && $data['code'] !== $agence->code) {
