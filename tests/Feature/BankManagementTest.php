@@ -7,9 +7,9 @@ use App\Models\Client;
 use App\Models\Compte;
 use App\Models\CompteCourant;
 use App\Models\CompteEpargne;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Database\QueryException;
 use Tests\TestCase;
 
 class BankManagementTest extends TestCase
@@ -18,7 +18,7 @@ class BankManagementTest extends TestCase
 
     public function test_main_pages_are_available(): void
     {
-        $this->get('/')->assertRedirect(route('comptes.index'));
+        $this->get('/')->assertOk()->assertViewIs('dashboard')->assertViewHas('totalComptes', 0);
         $this->get(route('comptes.index'))->assertOk();
         $this->get(route('clients.index'))->assertOk();
         $this->get(route('agences.index'))->assertOk();
@@ -37,6 +37,36 @@ class BankManagementTest extends TestCase
             ->assertSessionHasErrors(['designation']);
 
         $this->assertDatabaseMissing('agences', ['code' => 'AG-002']);
+    }
+
+    public function test_client_names_require_an_uppercase_letter_at_the_start_of_each_word(): void
+    {
+        $this->from(route('clients.create'))
+            ->post(route('clients.store'), [
+                'numero' => 'CL-CASE',
+                'nom' => 'doe',
+                'prenom' => 'jane doe',
+                'lieu_naissance' => 'Dakar centre',
+                'date_naissance' => '1999-02-03',
+                'date_inscrit' => '2026-01-02',
+            ])
+            ->assertRedirect(route('clients.create'))
+            ->assertSessionHasErrors(['nom', 'prenom', 'lieu_naissance']);
+
+        $this->assertDatabaseMissing('clients', ['numero' => 'CL-CASE']);
+    }
+
+    public function test_agency_designation_requires_each_word_to_start_with_an_uppercase_letter(): void
+    {
+        $this->from(route('agences.create'))
+            ->post(route('agences.store'), [
+                'code' => 'AG-CASE',
+                'designation' => 'Dakar centre',
+            ])
+            ->assertRedirect(route('agences.create'))
+            ->assertSessionHasErrors(['designation']);
+
+        $this->assertDatabaseMissing('agences', ['code' => 'AG-CASE']);
     }
 
     public function test_crud_forms_render_for_each_resource(): void
@@ -64,9 +94,9 @@ class BankManagementTest extends TestCase
     {
         $response = $this->post(route('clients.store'), [
             'numero' => 'CL-001',
-            'nom' => 'Doe',
-            'prenom' => 'Jane',
-            'lieu_naissance' => 'Dakar',
+            'nom' => 'Diarra',
+            'prenom' => 'Élodie Anne',
+            'lieu_naissance' => 'Saint-Louis',
             'date_naissance' => '1999-02-03',
             'date_inscrit' => '2026-01-02',
             'actif' => false,

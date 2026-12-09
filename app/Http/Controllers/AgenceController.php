@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Agence;
+use App\Rules\CapitalizedWords;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -26,7 +27,7 @@ class AgenceController extends Controller
     {
         $data = $request->validate([
             'code' => ['required', 'string', 'max:20', 'alpha_dash', 'unique:agences,code'],
-            'designation' => ['required', 'string', 'max:150', 'unique:agences,designation'],
+            'designation' => ['required', 'string', 'max:150', 'unique:agences,designation', new CapitalizedWords],
         ], [
             'designation.unique' => 'Cette désignation est déjà utilisée par une autre agence.',
         ]);
@@ -52,7 +53,7 @@ class AgenceController extends Controller
     {
         $data = $request->validate([
             'code' => ['required', 'string', 'max:20', 'alpha_dash', Rule::unique('agences', 'code')->ignore($agence->code, 'code')],
-            'designation' => ['required', 'string', 'max:150', Rule::unique('agences', 'designation')->ignore($agence->code, 'code')],
+            'designation' => ['required', 'string', 'max:150', Rule::unique('agences', 'designation')->ignore($agence->code, 'code'), new CapitalizedWords],
         ], [
             'designation.unique' => 'Cette désignation est déjà utilisée par une autre agence.',
         ]);

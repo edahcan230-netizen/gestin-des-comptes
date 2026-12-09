@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Client;
+use App\Rules\CapitalizedWords;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -26,9 +27,9 @@ class ClientController extends Controller
     {
         $data = $request->validate([
             'numero' => ['required', 'string', 'max:30', 'unique:clients,numero'],
-            'nom' => ['required', 'string', 'max:100'],
-            'prenom' => ['required', 'string', 'max:100'],
-            'lieu_naissance' => ['required', 'string', 'max:150'],
+            'nom' => ['required', 'string', 'max:100', new CapitalizedWords],
+            'prenom' => ['required', 'string', 'max:100', new CapitalizedWords],
+            'lieu_naissance' => ['required', 'string', 'max:150', new CapitalizedWords],
             'date_naissance' => ['required', 'date', 'before:today'],
             'date_inscrit' => ['required', 'date'],
         ]);
@@ -60,9 +61,9 @@ class ClientController extends Controller
 
         $data = $request->validate([
             'numero' => ['required', 'string', 'max:30', Rule::unique('clients', 'numero')->ignore($client->id)],
-            'nom' => ['required', 'string', 'max:100'],
-            'prenom' => ['required', 'string', 'max:100'],
-            'lieu_naissance' => ['required', 'string', 'max:150'],
+            'nom' => ['required', 'string', 'max:100', new CapitalizedWords],
+            'prenom' => ['required', 'string', 'max:100', new CapitalizedWords],
+            'lieu_naissance' => ['required', 'string', 'max:150', new CapitalizedWords],
             'date_naissance' => ['required', 'date', 'before:today'],
             'date_inscrit' => ['required', 'date'],
         ]);

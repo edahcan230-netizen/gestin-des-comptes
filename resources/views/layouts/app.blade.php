@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'RC BANK') - RC BANK</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    @stack('styles')
     <style>
         body { background: #f4f6f9; }
         .navbar-brand { font-weight: 700; letter-spacing: .04em; }
@@ -48,6 +49,17 @@
     @yield('content')
 </main>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    document.querySelectorAll('[data-capitalize-words]').forEach((field) => {
+        field.addEventListener('input', () => {
+            field.value = field.value.split(/(\s+)/u).map((word) => {
+                if (!/^\p{L}/u.test(word)) return word;
+                const letters = Array.from(word);
+                return letters[0].toLocaleUpperCase('fr-FR') + letters.slice(1).join('');
+            }).join('');
+        });
+    });
+</script>
 @stack('scripts')
 </body>
 </html>

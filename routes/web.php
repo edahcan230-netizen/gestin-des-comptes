@@ -3,9 +3,10 @@
 use App\Http\Controllers\AgenceController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\CompteController;
+use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => redirect()->route('comptes.index'))->name('home');
+Route::get('/', [DashboardController::class, 'index'])->name('home');
 
 Route::post('agences/{agence}/cloturer', [AgenceController::class, 'cloturer'])->name('agences.cloturer');
 Route::resource('agences', AgenceController::class);
