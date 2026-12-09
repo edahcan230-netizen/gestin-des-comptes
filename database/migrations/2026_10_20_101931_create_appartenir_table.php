@@ -15,7 +15,7 @@ return new class extends Migration
             $table->boolean('titulaire_principal')->default(false);
             $table->unsignedBigInteger('compte_principal_unique')
                 ->nullable()
-                ->storedAs('CASE WHEN titulaire_principal = 1 THEN compte_id ELSE NULL END');
+                ->storedAs('CASE WHEN titulaire_principal THEN compte_id ELSE NULL END');
             $table->timestamps();
 
             $table->unique(['client_id', 'compte_id']);
