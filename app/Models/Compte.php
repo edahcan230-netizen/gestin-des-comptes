@@ -60,6 +60,11 @@ class Compte extends Model
         return $this->hasMany(Operation::class, 'compte_id');
     }
 
+    public function prets(): HasMany
+    {
+        return $this->hasMany(Pret::class, 'compte_id');
+    }
+
     public function titulairePrincipal(): BelongsToMany
     {
         return $this->clients()->wherePivot('titulaire_principal', true);
@@ -73,7 +78,7 @@ class Compte extends Model
         ])->save();
     }
 
-    protected function enregistrerOperation(float $montant, string $type): Operation
+    protected function enregistrerOperation(float $montant, string $type, ?int $pretId = null): Operation
     {
         if ($montant <= 0) {
             throw ValidationException::withMessages([
@@ -81,7 +86,7 @@ class Compte extends Model
             ]);
         }
 
-        return DB::transaction(function () use ($montant, $type) {
+        return DB::transaction(function () use ($montant, $type, $pretId) {
             $compte = self::query()->lockForUpdate()->findOrFail($this->getKey());
 
             if (! $compte->actif) {
@@ -98,33 +103,67 @@ class Compte extends Model
 
             $this->validerOperation($compte, $type);
 
-            $centimes = (int) round((float) $compte->solde * 100) + (int) round($montant * 100);
+            $montantCentimes = (int) round($montant * 100);
+            $soldeCentimes = (int) round((float) $compte->solde * 100);
+            $pret = null;
 
-            if ($centimes > 999999999999999) {
+            if ($type === 'pret') {
+                $montantFormate = number_format($montantCentimes / 100, 2, '.', '');
+                $pret = $compte->prets()->create([
+                    'montant_initial' => $montantFormate,
+                    'reste_a_rembourser' => $montantFormate,
+                ]);
+            } elseif ($type === 'remboursement') {
+                $pret = $compte->prets()->lockForUpdate()->find($pretId);
+
+                if ($pret === null) {
+                    throw ValidationException::withMessages([
+                        'pret_id' => 'Le prêt sélectionné ne correspond pas à ce compte.',
+                    ]);
+                }
+
+                $resteCentimes = (int) round((float) $pret->reste_a_rembourser * 100);
+
+                if ($montantCentimes > $resteCentimes) {
+                    throw ValidationException::withMessages([
+                        'montant' => 'Le remboursement dépasse le montant restant dû.',
+                    ]);
+                }
+
+                if ($montantCentimes > $soldeCentimes) {
+                    throw ValidationException::withMessages([
+                        'montant' => 'Le solde du compte est insuffisant pour ce remboursement.',
+                    ]);
+                }
+
+                $pret->forceFill([
+                    'reste_a_rembourser' => number_format(($resteCentimes - $montantCentimes) / 100, 2, '.', ''),
+                ])->save();
+            }
+
+            $nouveauSoldeCentimes = $type === 'remboursement'
+                ? $soldeCentimes - $montantCentimes
+                : $soldeCentimes + $montantCentimes;
+
+            if ($nouveauSoldeCentimes > 999999999999999) {
                 throw ValidationException::withMessages([
                     'montant' => 'Le solde dépasserait la capacité maximale du compte.',
                 ]);
             }
 
-            $nouveauSolde = number_format(
-                $centimes / 100,
-                2,
-                '.',
-                ''
-            );
+            $nouveauSolde = number_format($nouveauSoldeCentimes / 100, 2, '.', '');
             $compte->forceFill(['solde' => $nouveauSolde])->save();
 
             return $compte->operations()->create([
                 'type' => $type,
                 'montant' => number_format($montant, 2, '.', ''),
                 'solde_apres' => $nouveauSolde,
+                'pret_id' => $pret?->id,
             ]);
         });
     }
 
-    protected function validerOperation(self $compte, string $type): void
-    {
-    }
+    protected function validerOperation(self $compte, string $type): void {}
 
     public function newFromBuilder($attributes = [], $connection = null): static
     {

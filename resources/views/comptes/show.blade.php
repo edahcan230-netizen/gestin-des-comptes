@@ -11,6 +11,38 @@
     <div class="col-md-3"><div class="card h-100"><div class="card-body"><div class="text-secondary small">Solde</div><strong>{{ number_format((float)$compte->solde, 2, ',', ' ') }}</strong></div></div></div>
     <div class="col-md-3"><div class="card h-100"><div class="card-body"><div class="text-secondary small">{{ $compte instanceof \App\Models\CompteCourant ? 'Prêt' : 'Taux' }}</div><strong>{{ $compte instanceof \App\Models\CompteCourant ? ($compte->autorise_pret ? 'Autorisé' : 'Non autorisé') : $compte->taux.' %' }}</strong></div></div></div>
 </div>
+@if($compte instanceof \App\Models\CompteCourant)
+<div class="card mb-4"><div class="card-body">
+    <h2 class="h5 mb-3">Suivi des prêts</h2>
+    <div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Prêt</th><th>Montant initial</th><th>Reste à rembourser</th><th>Remboursement</th></tr></thead><tbody>
+    @forelse($compte->prets as $pret)
+        <tr>
+            <td class="fw-semibold">Prêt n° {{ $pret->id }}</td>
+            <td>{{ number_format((float) $pret->montant_initial, 2, ',', ' ') }}</td>
+            <td>{{ number_format((float) $pret->reste_a_rembourser, 2, ',', ' ') }}</td>
+            <td>
+                @if((float) $pret->reste_a_rembourser <= 0)
+                    <span class="badge text-bg-success">Remboursé</span>
+                @elseif($compte->actif)
+                    <form class="d-flex align-items-center gap-2" method="POST" action="{{ route('comptes.operations.store', $compte) }}">
+                        @csrf
+                        <input type="hidden" name="type" value="remboursement">
+                        <input type="hidden" name="pret_id" value="{{ $pret->id }}">
+                        <label class="visually-hidden" for="remboursement-{{ $pret->id }}">Montant à rembourser pour le prêt {{ $pret->id }}</label>
+                        <input id="remboursement-{{ $pret->id }}" name="montant" type="number" step="0.01" min="0.01" max="{{ $pret->reste_a_rembourser }}" class="form-control" style="max-width: 150px" required value="{{ old('pret_id') == $pret->id ? old('montant') : '' }}">
+                        <button class="btn btn-sm btn-outline-primary">Rembourser</button>
+                    </form>
+                @else
+                    <span class="text-secondary">Compte clôturé</span>
+                @endif
+            </td>
+        </tr>
+    @empty
+        <tr><td colspan="4" class="text-center text-secondary py-3">Aucun prêt enregistré pour ce compte.</td></tr>
+    @endforelse
+    </tbody></table></div>
+</div></div>
+@endif
 @if($compte->actif)
 <div class="card mb-4"><div class="card-body"><h2 class="h5">Enregistrer {{ $compte instanceof \App\Models\CompteCourant ? 'un prêt' : 'une épargne' }}</h2>
     @if($compte instanceof \App\Models\CompteCourant && !$compte->autorise_pret)<p class="text-secondary mb-0">Les prêts ne sont pas autorisés sur ce compte.</p>
@@ -29,7 +61,7 @@
 @empty<li class="list-group-item text-secondary">Aucun titulaire associé.</li>@endforelse
 </ul></div></div>
 <div class="col-lg-6"><h2 class="h5 mb-3">Historique des opérations</h2><div class="card"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Date</th><th>Opération</th><th>Montant</th><th>Solde après</th></tr></thead><tbody>
-@forelse($compte->operations as $operation)<tr><td>{{ $operation->created_at->format('d/m/Y H:i') }}</td><td>{{ ucfirst($operation->type) }}</td><td>{{ number_format((float)$operation->montant, 2, ',', ' ') }}</td><td>{{ number_format((float)$operation->solde_apres, 2, ',', ' ') }}</td></tr>
+@forelse($compte->operations as $operation)<tr><td>{{ $operation->created_at->format('d/m/Y H:i') }}</td><td>{{ ucfirst($operation->type) }}@if($operation->pret) <small class="text-secondary">(Prêt n° {{ $operation->pret->id }})</small>@endif</td><td>{{ number_format((float)$operation->montant, 2, ',', ' ') }}</td><td>{{ number_format((float)$operation->solde_apres, 2, ',', ' ') }}</td></tr>
 @empty<tr><td colspan="4" class="text-center py-4 text-secondary">Aucune opération.</td></tr>@endforelse
 </tbody></table></div></div></div>
 </div>

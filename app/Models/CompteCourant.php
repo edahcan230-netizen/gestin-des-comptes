@@ -24,6 +24,11 @@ class CompteCourant extends Compte
         return $this->enregistrerOperation($montant, 'pret');
     }
 
+    public function rembourser(int $pretId, float $montant): Operation
+    {
+        return $this->enregistrerOperation($montant, 'remboursement', $pretId);
+    }
+
     protected function validerOperation(Compte $compte, string $type): void
     {
         if ($type === 'pret' && ! $compte->autorise_pret) {

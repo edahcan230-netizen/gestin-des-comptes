@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Operation extends Model
 {
-    protected $fillable = ['type', 'montant', 'solde_apres'];
+    protected $fillable = ['type', 'montant', 'solde_apres', 'pret_id'];
 
     protected function casts(): array
     {
@@ -20,5 +20,10 @@ class Operation extends Model
     public function compte(): BelongsTo
     {
         return $this->belongsTo(Compte::class);
+    }
+
+    public function pret(): BelongsTo
+    {
+        return $this->belongsTo(Pret::class);
     }
 }

@@ -189,6 +189,63 @@ class BankManagementTest extends TestCase
         $this->assertSame('epargne', $epargne->operations()->firstOrFail()->type);
     }
 
+    public function test_loan_repayments_reduce_the_balance_and_track_each_loan_separately(): void
+    {
+        $agence = Agence::create(['code' => 'DAK-05', 'designation' => 'Dakar Est']);
+        $compte = CompteCourant::create([
+            'numero_compte' => 'CC-501',
+            'agence_code' => $agence->code,
+            'date_creation' => '2026-03-01',
+            'actif' => true,
+            'autorise_pret' => true,
+        ]);
+
+        $compte->preter(1000);
+        $compte->preter(500);
+        $premierPret = $compte->prets()->oldest('id')->firstOrFail();
+        $secondPret = $compte->prets()->latest('id')->firstOrFail();
+
+        $this->post(route('comptes.operations.store', $compte), [
+            'type' => 'remboursement',
+            'pret_id' => $premierPret->id,
+            'montant' => '250.00',
+        ])->assertRedirect();
+
+        $this->assertSame('1250.00', $compte->fresh()->solde);
+        $this->assertSame('750.00', $premierPret->fresh()->reste_a_rembourser);
+        $this->assertSame('500.00', $secondPret->fresh()->reste_a_rembourser);
+        $this->get(route('comptes.show', $compte))
+            ->assertOk()
+            ->assertSee('Suivi des prêts')
+            ->assertSee('Prêt n° '.$premierPret->id)
+            ->assertSee('Rembourser');
+
+        $this->from(route('comptes.show', $compte))
+            ->post(route('comptes.operations.store', $compte), [
+                'type' => 'remboursement',
+                'pret_id' => $premierPret->id,
+                'montant' => '800.00',
+            ])
+            ->assertRedirect(route('comptes.show', $compte))
+            ->assertSessionHasErrors(['montant']);
+
+        $this->assertSame('1250.00', $compte->fresh()->solde);
+        $this->assertSame('750.00', $premierPret->fresh()->reste_a_rembourser);
+
+        $this->post(route('comptes.operations.store', $compte), [
+            'type' => 'remboursement',
+            'pret_id' => $premierPret->id,
+            'montant' => '750.00',
+        ])->assertRedirect();
+
+        $this->assertSame('500.00', $compte->fresh()->solde);
+        $this->assertSame('0.00', $premierPret->fresh()->reste_a_rembourser);
+        $this->assertSame('500.00', $secondPret->fresh()->reste_a_rembourser);
+        $this->assertSame('remboursement', $compte->operations()->latest('id')->firstOrFail()->type);
+        $this->assertSame($premierPret->id, $compte->operations()->latest('id')->firstOrFail()->pret_id);
+        $this->get(route('comptes.show', $compte))->assertOk()->assertSee('Remboursé');
+    }
+
     public function test_closed_agencies_and_inactive_clients_cannot_be_used_for_new_accounts(): void
     {
         $agence = Agence::create(['code' => 'DAK-04', 'designation' => 'Agence fermée']);

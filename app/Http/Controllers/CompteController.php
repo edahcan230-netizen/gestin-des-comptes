@@ -64,7 +64,13 @@ class CompteController extends Controller
     public function show(Compte $compte): View
     {
         return view('comptes.show', [
-            'compte' => $compte->load(['agence', 'clients', 'operations' => fn ($query) => $query->latest()]),
+            'compte' => $compte->load([
+                'agence',
+                'clients',
+                'prets' => fn ($query) => $query->latest(),
+                'operations.pret',
+                'operations' => fn ($query) => $query->latest(),
+            ]),
             'clientsDisponibles' => Client::where('actif', true)
                 ->whereDoesntHave('comptes', fn ($query) => $query->where('comptes.id', $compte->id))
                 ->orderBy('nom')->orderBy('prenom')->get(),
@@ -168,11 +174,24 @@ class CompteController extends Controller
     {
         $data = $request->validate([
             'montant' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:1000000000000'],
+            'type' => ['nullable', Rule::in(['pret', 'remboursement'])],
         ]);
 
         if ($compte instanceof CompteCourant) {
-            $compte->preter((float) $data['montant']);
+            if (($data['type'] ?? 'pret') === 'remboursement') {
+                $remboursement = $request->validate([
+                    'pret_id' => ['required', 'integer', Rule::exists('prets', 'id')->where('compte_id', $compte->id)],
+                ]);
+
+                $compte->rembourser((int) $remboursement['pret_id'], (float) $data['montant']);
+            } else {
+                $compte->preter((float) $data['montant']);
+            }
         } elseif ($compte instanceof CompteEpargne) {
+            if (($data['type'] ?? null) !== null) {
+                abort(422, 'Les remboursements ne sont disponibles que sur un compte courant.');
+            }
+
             $compte->epargner((float) $data['montant']);
         } else {
             abort(422, 'Type de compte inconnu.');
